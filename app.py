@@ -10,7 +10,7 @@ import click
 from flask import Flask, abort, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.serving import is_running_from_reloader
 
-from config import Config
+from config import Config, LOW_STOCK_THRESHOLD
 from database import db_cursor
 from routes.auth_routes import auth_bp
 from routes.dashboard_routes import dashboard_bp
@@ -34,7 +34,10 @@ def create_app():
 
     @app.context_processor
     def inject_csrf_token():
-        return {"csrf_token": session.setdefault("csrf_token", secrets.token_urlsafe(32))}
+        return {
+            "csrf_token": session.setdefault("csrf_token", secrets.token_urlsafe(32)),
+            "low_stock_threshold": LOW_STOCK_THRESHOLD,
+        }
 
     @app.before_request
     def require_admin_and_validate_csrf():

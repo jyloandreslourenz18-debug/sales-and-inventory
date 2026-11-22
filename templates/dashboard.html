@@ -9,7 +9,7 @@
 <div class="stat-grid">
   <article class="stat-card"><span class="stat-label">Active products</span><strong>{{ inventory.total_products }}</strong><span class="stat-note">In your catalog</span></article>
   <article class="stat-card"><span class="stat-label">Available stock</span><strong>{{ inventory.total_stock }}</strong><span class="stat-note">Units across active products</span></article>
-  <article class="stat-card"><span class="stat-label">Low-stock products</span><strong>{{ inventory.low_stock }}</strong><span class="stat-note">At or below reorder level</span></article>
+  <article class="stat-card"><span class="stat-label">Low-stock products</span><strong>{{ inventory.low_stock }}</strong><span class="stat-note">At {{ low_stock_threshold }} units or fewer</span></article>
   <article class="stat-card"><span class="stat-label">Sales today</span><strong>{{ "₱{:,.2f}".format(sales_today|float) }}</strong><span class="stat-note">Completed transactions</span></article>
   <article class="stat-card"><span class="stat-label">Sales this month</span><strong>{{ "₱{:,.2f}".format(sales_month|float) }}</strong><span class="stat-note">Month-to-date revenue</span></article>
 </div>
@@ -25,8 +25,8 @@
   <section class="panel">
     <div class="panel-heading"><div><h2>Stock attention</h2><p>Products that need a restock</p></div><a href="{{ url_for('inventory.inventory', status='low') }}">View inventory →</a></div>
     {% if low_stock %}
-    <div class="attention-list">{% for item in low_stock %}<div class="attention-item"><span class="status-dot"></span><div><strong>{{ item.name }}</strong><small>{{ item.brand }} · {{ item.product_code }} · reorder at {{ item.reorder_level }}</small></div><span class="quantity-pill">{{ item.quantity_in_stock }} left</span></div>{% endfor %}</div>
-    {% else %}<div class="empty-state">Everything is above its reorder level.</div>{% endif %}
+    <div class="attention-list">{% for item in low_stock %}<div class="attention-item"><span class="status-dot"></span><div><strong>{{ item.name }}</strong><small>{{ item.brand }} · {{ item.product_code }} · low-stock at {{ low_stock_threshold }}</small></div><span class="quantity-pill">{{ item.quantity_in_stock }} left</span></div>{% endfor %}</div>
+    {% else %}<div class="empty-state">All products have more than {{ low_stock_threshold }} units.</div>{% endif %}
   </section>
 </div>
 {% endblock %}

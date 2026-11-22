@@ -1,5 +1,6 @@
 from flask import Blueprint, current_app, render_template
 
+from config import LOW_STOCK_THRESHOLD
 from database import db_cursor
 from services.inventory_service import get_inventory
 
@@ -13,8 +14,9 @@ def dashboard():
             cursor.execute(
                 """SELECT COUNT(*) AS total_products,
                           COALESCE(SUM(quantity_in_stock), 0) AS total_stock,
-                          COALESCE(SUM(quantity_in_stock <= reorder_level), 0) AS low_stock
-                   FROM products WHERE is_active=1"""
+                          COALESCE(SUM(quantity_in_stock <= %s), 0) AS low_stock
+                   FROM products WHERE is_active=1""",
+                (LOW_STOCK_THRESHOLD,),
             )
             inventory = cursor.fetchone()
             cursor.execute(

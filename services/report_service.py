@@ -1,19 +1,22 @@
+from config import LOW_STOCK_THRESHOLD
 from database import db_cursor
 
 
 def current_inventory(low_stock=False):
     stock_filter = ""
     if low_stock:
-        stock_filter = "AND quantity_in_stock <= reorder_level"
+        stock_filter = "AND quantity_in_stock <= %s"
     with db_cursor() as (_, cursor):
         cursor.execute(
             f"""SELECT product_code, brand, name, category, quantity_in_stock,
-                       reorder_level,
                        CASE WHEN quantity_in_stock=0 THEN 'Out of stock'
-                            WHEN quantity_in_stock<=reorder_level THEN 'Low stock'
+                            WHEN quantity_in_stock<=%s THEN 'Low stock'
                             ELSE 'Available' END AS stock_status
                 FROM products WHERE is_active=1 {stock_filter}
-                ORDER BY quantity_in_stock ASC, name"""
+                ORDER BY quantity_in_stock ASC, name""",
+            (LOW_STOCK_THRESHOLD, LOW_STOCK_THRESHOLD)
+            if low_stock
+            else (LOW_STOCK_THRESHOLD,),
         )
         return cursor.fetchall()
 

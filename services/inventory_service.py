@@ -1,3 +1,4 @@
+from config import LOW_STOCK_THRESHOLD
 from database import db_cursor
 from services.product_service import ValidationError
 
@@ -13,21 +14,23 @@ def get_inventory(search="", status="all"):
         wildcard = f"%{term}%"
         params.extend((wildcard, wildcard, wildcard, wildcard))
     if status == "low":
-        conditions.append("p.quantity_in_stock <= p.reorder_level")
+        conditions.append("p.quantity_in_stock <= %s")
+        params.append(LOW_STOCK_THRESHOLD)
     elif status == "out":
         conditions.append("p.quantity_in_stock = 0")
     elif status == "available":
-        conditions.append("p.quantity_in_stock > p.reorder_level")
+        conditions.append("p.quantity_in_stock > %s")
+        params.append(LOW_STOCK_THRESHOLD)
     where_clause = " AND ".join(conditions)
     with db_cursor() as (_, cursor):
         cursor.execute(
             f"""SELECT p.product_id, p.product_code, p.brand, p.name, p.category,
-                       p.quantity_in_stock, p.reorder_level,
+                       p.quantity_in_stock,
                        CASE WHEN p.quantity_in_stock=0 THEN 'Out of stock'
-                            WHEN p.quantity_in_stock<=p.reorder_level THEN 'Low stock'
+                            WHEN p.quantity_in_stock<=%s THEN 'Low stock'
                             ELSE 'Available' END AS stock_status
                 FROM products p WHERE {where_clause} ORDER BY p.name""",
-            tuple(params),
+            (LOW_STOCK_THRESHOLD, *params),
         )
         return cursor.fetchall()
 
@@ -36,10 +39,11 @@ def get_inventory_summary():
     with db_cursor() as (_, cursor):
         cursor.execute(
             """SELECT COALESCE(SUM(quantity_in_stock), 0) AS total_stock,
-                      COALESCE(SUM(quantity_in_stock <= reorder_level), 0)
+                      COALESCE(SUM(quantity_in_stock <= %s), 0)
                           AS low_stock_count,
                       COALESCE(SUM(quantity_in_stock = 0), 0) AS out_of_stock_count
-               FROM products WHERE is_active=1"""
+               FROM products WHERE is_active=1""",
+            (LOW_STOCK_THRESHOLD,),
         )
         return cursor.fetchone()
 

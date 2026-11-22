@@ -55,7 +55,7 @@ If MySQL uses a different host, port, account, or password, update the correspon
 - **Overview:** live product, stock, low-stock, daily/monthly sales totals, recent sales, and restock alerts.
 - **Admin sign-in:** admin-only access, hashed passwords, CSRF-protected forms, and sign out. Create admins from the Flask CLI; public account registration is disabled.
 - **Products:** add, search, edit, and archive products. Choose Black, Black Elite, or Mamba (Other is available for existing or miscellaneous items) and enter a category such as Disposable Pods or Battery. Existing products are labeled Other until updated. New products receive a unique `PROD-000001`-style code automatically; existing product codes are preserved. The database `product_id` remains an internal key for sales and inventory relationships. Names, prices, and stock are validated by Python and database constraints.
-- **Inventory:** filter active stock, view current/reorder amounts, restock, and review movements.
+- **Inventory:** filter active stock, view current quantities and the fixed low-stock threshold (10 units), restock, and review movements.
 - **Sales:** add multiple lines, review calculated subtotals, and submit. The server reloads locked product rows, checks current stock, calculates totals from database prices, stores sale and items, decrements stock, and writes movements in one transaction. Failure rolls back the full operation.
 - **Sales history:** search transaction IDs, filter by dates, open and print the saved receipt.
 - **Reports:** current inventory, low-stock, date-range daily sales, and monthly sales with totals, transaction counts, and best sellers.
@@ -69,7 +69,7 @@ Add representative products through the product page, then inspect both the UI a
 | Add a product with a new code and valid fields | Product is saved and appears in product and inventory lists | Passed: product saved and read back; low-stock inventory query returned the test item |
 | Add another product using the same code | Form reports a duplicate code; no second product is created | Passed: duplicate rejected |
 | Submit a negative or invalid price | Validation rejects the value; product is not saved | Passed: negative price rejected |
-| Set stock at or below reorder level | Inventory and dashboard identify the stock alert | Passed: low-stock query returned the test item |
+| Set stock to 10 or fewer units | Inventory and dashboard identify the stock alert; stock above 10 remains available | Verified by the focused low-stock threshold tests; MySQL integration was not rerun |
 | Sell a valid quantity | Sale, sale items, and movement records are saved; stock decreases by the sold quantity | Passed: database sale and movement records saved; stock deduction verified |
 | Sell more than available stock | Sale is rejected and stock remains unchanged | Passed: rejection left stock and transaction count unchanged |
 | Sell multiple different products | Each line and total equal quantity × saved unit price | Passed: two-line transaction total matched PHP 17.00 |

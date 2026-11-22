@@ -3,7 +3,9 @@ from contextlib import contextmanager
 from decimal import Decimal
 from unittest.mock import patch
 
-from services.product_service import ValidationError, _product_values, create_product
+from services.inventory_service import get_inventory, get_inventory_summary
+from services.product_service import ValidationError, _product_values, create_product, update_product
+from services.report_service import current_inventory
 from services.sales_service import create_sale
 
 
@@ -55,14 +57,21 @@ class FakeProductCursor:
         self.result = None
         self.generated_code = None
         self.temporary_code = None
+        self.insert_params = None
+        self.update_params = None
 
     def execute(self, query, params=()):
         if "INSERT INTO products" in query:
             self.temporary_code = params[0]
+            self.insert_params = params
+        elif "SELECT quantity_in_stock FROM products" in query:
+            self.result = {"quantity_in_stock": 4}
         elif "SELECT 1 FROM products WHERE product_code" in query:
             self.result = {"1": 1} if params[0] in self.existing_codes else None
         elif "UPDATE products SET product_code" in query:
             self.generated_code = params[0]
+        elif "SET brand=" in query:
+            self.update_params = params
 
     def fetchone(self):
         return self.result
@@ -77,14 +86,13 @@ class ProductValidationTests(unittest.TestCase):
             "description": "",
             "unit_price": "10.25",
             "quantity_in_stock": "4",
-            "reorder_level": "2",
         }
 
     def test_accepts_valid_product_values(self):
         values = _product_values(self.form)
         self.assertEqual(values[0], "Black")
         self.assertEqual(values[4], Decimal("10.25"))
-        self.assertEqual(values[5:], (4, 2))
+        self.assertEqual(values[5:], (4,))
 
     def test_accepts_requested_brands(self):
         for brand in ("Black", "Black Elite", "Mamba"):
@@ -124,15 +132,101 @@ class ProductCodeGenerationTests(unittest.TestCase):
             "description": "",
             "unit_price": "10.25",
             "quantity_in_stock": "0",
-            "reorder_level": "2",
         }
         with patch("services.product_service.db_cursor", fake_db_cursor):
             product_id = create_product(form)
 
         self.assertEqual(product_id, 125)
         self.assertTrue(cursor.temporary_code.startswith("TEMP-"))
+        self.assertEqual(cursor.insert_params[-1], 10)
         self.assertEqual(cursor.generated_code, "PROD-000125-2")
         self.assertTrue(connection.committed)
+
+    def test_update_persists_the_fixed_low_stock_threshold(self):
+        connection = FakeConnection()
+        cursor = FakeProductCursor()
+
+        @contextmanager
+        def fake_db_cursor():
+            yield connection, cursor
+
+        form = {
+            "brand": "Black",
+            "name": "Sample",
+            "category": "General",
+            "description": "",
+            "unit_price": "10.25",
+            "quantity_in_stock": "4",
+        }
+        with patch("services.product_service.db_cursor", fake_db_cursor):
+            update_product(125, form)
+
+        self.assertEqual(cursor.update_params[-2], 10)
+        self.assertTrue(connection.committed)
+
+
+class QueryRecordingCursor:
+    def __init__(self):
+        self.query = ""
+        self.params = ()
+
+    def execute(self, query, params=()):
+        self.query = " ".join(query.split())
+        self.params = params
+
+    def fetchall(self):
+        return []
+
+    def fetchone(self):
+        return {}
+
+
+class LowStockThresholdTests(unittest.TestCase):
+    def test_inventory_filters_use_ten_as_the_low_stock_boundary(self):
+        for status, operator in (("low", "<="), ("available", ">")):
+            with self.subTest(status=status):
+                cursor = QueryRecordingCursor()
+
+                @contextmanager
+                def fake_db_cursor():
+                    yield None, cursor
+
+                with patch("services.inventory_service.db_cursor", fake_db_cursor):
+                    get_inventory(status=status)
+
+                self.assertIn(f"p.quantity_in_stock {operator} %s", cursor.query)
+                self.assertIn(
+                    "p.quantity_in_stock<=%s THEN 'Low stock'",
+                    cursor.query,
+                )
+                self.assertEqual(cursor.params, (10, 10))
+
+    def test_inventory_summary_uses_ten_for_its_low_stock_count(self):
+        cursor = QueryRecordingCursor()
+
+        @contextmanager
+        def fake_db_cursor():
+            yield None, cursor
+
+        with patch("services.inventory_service.db_cursor", fake_db_cursor):
+            get_inventory_summary()
+
+        self.assertIn("quantity_in_stock <= %s", cursor.query)
+        self.assertEqual(cursor.params, (10,))
+
+    def test_low_stock_report_uses_ten_for_filter_and_status(self):
+        cursor = QueryRecordingCursor()
+
+        @contextmanager
+        def fake_db_cursor():
+            yield None, cursor
+
+        with patch("services.report_service.db_cursor", fake_db_cursor):
+            current_inventory(low_stock=True)
+
+        self.assertIn("quantity_in_stock <= %s", cursor.query)
+        self.assertIn("quantity_in_stock<=%s THEN 'Low stock'", cursor.query)
+        self.assertEqual(cursor.params, (10, 10))
 
 
 class SalesTransactionTests(unittest.TestCase):

@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS products (
     description TEXT,
     unit_price DECIMAL(10,2) NOT NULL,
     quantity_in_stock INT NOT NULL DEFAULT 0,
-    reorder_level INT NOT NULL DEFAULT 0,
+    reorder_level INT NOT NULL DEFAULT 10,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_product_price CHECK (unit_price >= 0),
@@ -44,6 +44,9 @@ SET @brand_migration = IF(
 PREPARE brand_migration FROM @brand_migration;
 EXECUTE brand_migration;
 DEALLOCATE PREPARE brand_migration;
+
+ALTER TABLE products ALTER COLUMN reorder_level SET DEFAULT 10;
+UPDATE products SET reorder_level = 10 WHERE reorder_level <> 10;
 
 CREATE TABLE IF NOT EXISTS sales (
     sale_id INT AUTO_INCREMENT PRIMARY KEY,

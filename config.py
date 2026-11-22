@@ -3,6 +3,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+LOW_STOCK_THRESHOLD = 10
+
 
 class Config:
     SECRET_KEY = os.getenv("SECRET_KEY") or os.urandom(32)

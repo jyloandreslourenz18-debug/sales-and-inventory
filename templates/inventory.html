@@ -4,16 +4,16 @@
 {% block content %}
 <div class="stat-grid inventory-stats">
   <article class="stat-card"><span class="stat-label">Available stock</span><strong>{{ summary.total_stock }}</strong><span class="stat-note">Total units in active products</span></article>
-  <article class="stat-card"><span class="stat-label">Low-stock products</span><strong>{{ summary.low_stock_count }}</strong><span class="stat-note">At or below reorder point</span></article>
+  <article class="stat-card"><span class="stat-label">Low-stock products</span><strong>{{ summary.low_stock_count }}</strong><span class="stat-note">At {{ low_stock_threshold }} units or fewer</span></article>
   <article class="stat-card"><span class="stat-label">Out of stock</span><strong>{{ summary.out_of_stock_count }}</strong><span class="stat-note">Requires immediate restock</span></article>
 </div>
 <div class="toolbar">
   <form class="search-form" method="get"><input class="form-control" name="q" value="{{ search }}" placeholder="Search code, brand, name, or category"><select class="form-select" name="status"><option value="all" {% if status=='all' %}selected{% endif %}>All status</option><option value="available" {% if status=='available' %}selected{% endif %}>Available</option><option value="low" {% if status=='low' %}selected{% endif %}>Low stock</option><option value="out" {% if status=='out' %}selected{% endif %}>Out of stock</option></select><button class="btn btn-outline-secondary">Filter</button></form>
 </div>
 <section class="panel">
-  <div class="panel-heading"><div><h2>Stock levels</h2><p>Active products and reorder alerts</p></div></div>
-  {% if products %}<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Code</th><th>Product</th><th>Brand</th><th>Category</th><th class="text-end">Current stock</th><th class="text-end">Reorder level</th><th>Status</th></tr></thead><tbody>
-  {% for product in products %}<tr><td>{{ product.product_code }}</td><td><strong>{{ product.name }}</strong></td><td>{{ product.brand }}</td><td>{{ product.category }}</td><td class="text-end fw-semibold">{{ product.quantity_in_stock }}</td><td class="text-end">{{ product.reorder_level }}</td><td><span class="badge {% if product.stock_status=='Out of stock' %}text-bg-danger{% elif product.stock_status=='Low stock' %}text-bg-warning{% else %}text-bg-success{% endif %}">{{ product.stock_status }}</span></td></tr>{% endfor %}
+  <div class="panel-heading"><div><h2>Stock levels</h2><p>Active products and fixed low-stock alerts</p></div></div>
+  {% if products %}<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Code</th><th>Product</th><th>Brand</th><th>Category</th><th class="text-end">Current stock</th><th class="text-end">Low-stock at</th><th>Status</th></tr></thead><tbody>
+  {% for product in products %}<tr><td>{{ product.product_code }}</td><td><strong>{{ product.name }}</strong></td><td>{{ product.brand }}</td><td>{{ product.category }}</td><td class="text-end fw-semibold">{{ product.quantity_in_stock }}</td><td class="text-end">{{ low_stock_threshold }}</td><td><span class="badge {% if product.stock_status=='Out of stock' %}text-bg-danger{% elif product.stock_status=='Low stock' %}text-bg-warning{% else %}text-bg-success{% endif %}">{{ product.stock_status }}</span></td></tr>{% endfor %}
   </tbody></table></div>{% else %}<div class="empty-state">No inventory items match these filters.</div>{% endif %}
 </section>
 <div class="content-grid inventory-bottom">
