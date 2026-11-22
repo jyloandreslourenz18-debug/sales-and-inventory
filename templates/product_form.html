@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · Sky Cloud{% endblock %}
+{% block heading %}{{ page_title }}{% endblock %}
+{% block content %}
+<section class="panel form-panel">
+  <p class="form-intro">Choose the brand and use a category such as Disposable Pods or Battery. Products with a ₱0 price cannot be sold; set the selling price before checkout.</p>
+  <form method="post" class="row g-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="col-md-6"><label class="form-label" for="product_code">Product code</label>{% if product %}<input class="form-control" id="product_code" value="{{ product.product_code }}" readonly><div class="form-hint mb-0">Product codes are assigned automatically and cannot be changed.</div>{% else %}<input class="form-control" id="product_code" value="Assigned automatically when saved" readonly><div class="form-hint mb-0">A unique product code will be generated when you save.</div>{% endif %}</div>
+    <div class="col-md-6"><label class="form-label" for="brand">Brand</label><select class="form-select" id="brand" name="brand" required><option value="">Choose brand</option>{% for brand in product_brands %}<option value="{{ brand }}" {% if request.form.get('brand', product.brand if product else '') == brand %}selected{% endif %}>{{ brand }}</option>{% endfor %}</select></div>
+    <div class="col-md-6"><label class="form-label" for="name">Product name</label><input class="form-control" id="name" name="name" maxlength="120" required value="{{ request.form.get('name', product.name if product else '') }}"></div>
+    <div class="col-md-6"><label class="form-label" for="category">Category</label><input class="form-control" id="category" name="category" list="product-categories" maxlength="100" required value="{{ request.form.get('category', product.category if product else '') }}"><datalist id="product-categories"><option value="Disposable Pods"><option value="Battery"></datalist></div>
+    <div class="col-md-6"><label class="form-label" for="unit_price">Unit price (PHP)</label><input class="form-control" id="unit_price" name="unit_price" type="number" step="0.01" min="0" required value="{{ request.form.get('unit_price', product.unit_price if product else '') }}"></div>
+    <div class="col-md-6"><label class="form-label" for="quantity_in_stock">Stock quantity</label><input class="form-control" id="quantity_in_stock" name="quantity_in_stock" type="number" step="1" min="0" required value="{{ request.form.get('quantity_in_stock', product.quantity_in_stock if product else 0) }}"></div>
+    <div class="col-md-6"><label class="form-label" for="reorder_level">Reorder level</label><input class="form-control" id="reorder_level" name="reorder_level" type="number" step="1" min="0" required value="{{ request.form.get('reorder_level', product.reorder_level if product else 0) }}"></div>
+    <div class="col-12"><label class="form-label" for="description">Description</label><textarea class="form-control" id="description" name="description" rows="3">{{ request.form.get('description', product.description if product else '') }}</textarea></div>
+    <div class="col-12 d-flex gap-2"><button class="btn btn-primary">{{ 'Save changes' if product else 'Add product' }}</button><a class="btn btn-outline-secondary" href="{{ url_for('products.products') }}">Cancel</a></div>
+  </form>
+</section>
+{% endblock %}

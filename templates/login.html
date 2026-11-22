@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin sign in · Sky Cloud</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="login-page">
+  <div class="login-layout">
+    <aside class="login-notice" aria-label="Vaping product health warning">
+      <span class="notice-label">HEALTH WARNING</span>
+      <p><strong>WARNING:</strong> Vaping products contain nicotine, a highly addictive chemical.</p>
+    </aside>
+    <main class="login-card">
+      <a class="brand login-brand" href="{{ url_for('auth.login') }}" aria-label="Sky Cloud">
+        <span class="brand-logo" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M13.5 34h21a8 8 0 0 0 .4-16 12 12 0 0 0-23.1 3.2A6.5 6.5 0 0 0 13.5 34Z"/><path class="logo-spark" d="M34 8v5m-2.5-2.5h5"/></svg></span>
+        <span class="brand-wordmark">Sky <strong>Cloud</strong></span>
+      </a>
+      <div class="eyebrow">ADMIN ACCESS</div>
+      <h1>Welcome back</h1>
+      <p class="login-intro">Sign in to manage your inventory and sales.</p>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}" role="alert">{{ message }}</div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+      <form method="post" action="{{ url_for('auth.login', next=request.args.get('next')) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="mb-3">
+          <label class="form-label" for="username">Username</label>
+          <input class="form-control" id="username" name="username" type="text" autocomplete="username" maxlength="80" required autofocus value="{{ request.form.get('username', '') }}">
+        </div>
+        <div class="mb-4">
+          <label class="form-label" for="password">Password</label>
+          <div class="password-field">
+            <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required>
+            <button class="password-toggle" id="toggle-password" type="button" aria-label="Show password" aria-pressed="false" aria-controls="password" title="Show password">
+              <svg class="eye-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <button class="btn btn-primary w-100" type="submit">Sign in</button>
+      </form>
+      <p class="login-footnote">Authorized administrators only</p>
+    </main>
+  </div>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ page_title|default('Overview') }} · Sky Cloud{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('dashboard.dashboard') }}" aria-label="Sky Cloud home">
+      <span class="brand-logo" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M13.5 34h21a8 8 0 0 0 .4-16 12 12 0 0 0-23.1 3.2A6.5 6.5 0 0 0 13.5 34Z"/><path class="logo-spark" d="M34 8v5m-2.5-2.5h5"/></svg></span>
+      <span class="brand-wordmark">Sky <strong>Cloud</strong></span>
+    </a>
+    <div class="nav-caption">WORKSPACE</div>
+    <nav class="side-nav">
+      <a href="{{ url_for('dashboard.dashboard') }}">Overview</a>
+      <a href="{{ url_for('products.products') }}">Products</a>
+      <a href="{{ url_for('inventory.inventory') }}">Inventory</a>
+      <a href="{{ url_for('sales.new_sale') }}">New sale</a>
+      <a href="{{ url_for('sales.history') }}">Sales history</a>
+      <a href="{{ url_for('reports.reports') }}">Reports</a>
+    </nav>
+    <div class="sidebar-foot">
+      <span>Signed in as {{ session.get('admin_username', 'Admin') }}</span>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="logout-button" type="submit">Sign out</button>
+      </form>
+    </div>
+  </aside>
+  <main class="main-content">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">RETAIL MANAGEMENT</div>
+        <h1>{% block heading %}{{ page_title|default('Overview') }}{% endblock %}</h1>
+      </div>
+      <a class="btn btn-primary" href="{{ url_for('sales.new_sale') }}">＋ New sale</a>
+    </header>
+    <section class="page-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+              {{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

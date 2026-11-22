@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}New sale · Sky Cloud{% endblock %}
+{% block heading %}New sale{% endblock %}
+{% block content %}
+<form id="sale-form" method="post" class="sale-layout">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Transaction items</h2><p>Select products and quantities. Stock is verified again when submitted.</p></div><button class="btn btn-outline-primary btn-sm" type="button" id="add-sale-item" {% if not products %}disabled{% endif %}>＋ Add item</button></div>
+    {% if products %}
+      <div id="sale-items">
+        <div class="sale-line">
+          <div><label class="form-label">Product</label><select class="form-select sale-product" name="product_id" required><option value="">Choose product</option>{% for product in products %}<option value="{{ product.product_id }}" data-price="{{ product.unit_price }}" data-stock="{{ product.quantity_in_stock }}">{{ product.brand }} · {{ product.product_code }} · {{ product.name }} — ₱{{ '%.2f'|format(product.unit_price|float) }} ({{ product.quantity_in_stock }} available)</option>{% endfor %}</select></div>
+          <div><label class="form-label">Quantity</label><input class="form-control sale-quantity" name="quantity" type="number" min="1" step="1" value="1" required></div>
+          <div><label class="form-label">Unit price</label><div class="sale-price">₱0.00</div></div>
+          <div><label class="form-label">Subtotal</label><div class="sale-subtotal">₱0.00</div></div>
+          <button type="button" class="btn btn-outline-secondary remove-sale-item" aria-label="Remove item">×</button>
+        </div>
+      </div>
+      <template id="sale-line-template">
+        <div class="sale-line">
+          <div><label class="form-label">Product</label><select class="form-select sale-product" name="product_id" required><option value="">Choose product</option>{% for product in products %}<option value="{{ product.product_id }}" data-price="{{ product.unit_price }}" data-stock="{{ product.quantity_in_stock }}">{{ product.brand }} · {{ product.product_code }} · {{ product.name }} — ₱{{ '%.2f'|format(product.unit_price|float) }} ({{ product.quantity_in_stock }} available)</option>{% endfor %}</select></div>
+          <div><label class="form-label">Quantity</label><input class="form-control sale-quantity" name="quantity" type="number" min="1" step="1" value="1" required></div>
+          <div><label class="form-label">Unit price</label><div class="sale-price">₱0.00</div></div>
+          <div><label class="form-label">Subtotal</label><div class="sale-subtotal">₱0.00</div></div>
+          <button type="button" class="btn btn-outline-secondary remove-sale-item" aria-label="Remove item">×</button>
+        </div>
+      </template>
+    {% else %}<div class="empty-state">No products are ready for sale. Add a product, set its selling price, and make sure it has stock before recording a sale.</div>{% endif %}
+  </section>
+  <aside class="panel sale-summary">
+    <div class="panel-heading"><div><h2>Review sale</h2><p>Confirm the transaction total</p></div></div>
+    <div class="summary-total"><span>Transaction total</span><strong id="sale-total">₱0.00</strong></div>
+    <p class="form-hint">Only products with a selling price are listed. The system checks current prices and stock before saving a sale.</p>
+    <button class="btn btn-primary w-100" type="submit" {% if not products %}disabled{% endif %}>Complete sale</button>
+  </aside>
+</form>
+{% endblock %}

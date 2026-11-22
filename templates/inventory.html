@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Inventory · Sky Cloud{% endblock %}
+{% block heading %}Inventory{% endblock %}
+{% block content %}
+<div class="stat-grid inventory-stats">
+  <article class="stat-card"><span class="stat-label">Available stock</span><strong>{{ summary.total_stock }}</strong><span class="stat-note">Total units in active products</span></article>
+  <article class="stat-card"><span class="stat-label">Low-stock products</span><strong>{{ summary.low_stock_count }}</strong><span class="stat-note">At or below reorder point</span></article>
+  <article class="stat-card"><span class="stat-label">Out of stock</span><strong>{{ summary.out_of_stock_count }}</strong><span class="stat-note">Requires immediate restock</span></article>
+</div>
+<div class="toolbar">
+  <form class="search-form" method="get"><input class="form-control" name="q" value="{{ search }}" placeholder="Search code, brand, name, or category"><select class="form-select" name="status"><option value="all" {% if status=='all' %}selected{% endif %}>All status</option><option value="available" {% if status=='available' %}selected{% endif %}>Available</option><option value="low" {% if status=='low' %}selected{% endif %}>Low stock</option><option value="out" {% if status=='out' %}selected{% endif %}>Out of stock</option></select><button class="btn btn-outline-secondary">Filter</button></form>
+</div>
+<section class="panel">
+  <div class="panel-heading"><div><h2>Stock levels</h2><p>Active products and reorder alerts</p></div></div>
+  {% if products %}<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Code</th><th>Product</th><th>Brand</th><th>Category</th><th class="text-end">Current stock</th><th class="text-end">Reorder level</th><th>Status</th></tr></thead><tbody>
+  {% for product in products %}<tr><td>{{ product.product_code }}</td><td><strong>{{ product.name }}</strong></td><td>{{ product.brand }}</td><td>{{ product.category }}</td><td class="text-end fw-semibold">{{ product.quantity_in_stock }}</td><td class="text-end">{{ product.reorder_level }}</td><td><span class="badge {% if product.stock_status=='Out of stock' %}text-bg-danger{% elif product.stock_status=='Low stock' %}text-bg-warning{% else %}text-bg-success{% endif %}">{{ product.stock_status }}</span></td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty-state">No inventory items match these filters.</div>{% endif %}
+</section>
+<div class="content-grid inventory-bottom">
+  <section class="panel"><div class="panel-heading"><div><h2>Restock product</h2><p>Add units to active stock</p></div></div>
+    {% if active_products %}<form method="post" action="{{ url_for('inventory.restock') }}" class="row g-2 align-items-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="col-12"><label class="form-label" for="restock-product">Product</label><select class="form-select" id="restock-product" name="product_id" required>{% for product in active_products %}<option value="{{ product.product_id }}">{{ product.brand }} · {{ product.product_code }} · {{ product.name }} ({{ product.quantity_in_stock }} in stock)</option>{% endfor %}</select></div>
+      <div class="col-sm-5"><label class="form-label" for="restock-quantity">Quantity</label><input class="form-control" id="restock-quantity" name="quantity" type="number" min="1" step="1" required></div>
+      <div class="col-sm-7"><label class="form-label" for="restock-notes">Notes (optional)</label><input class="form-control" id="restock-notes" name="notes" maxlength="255"></div>
+      <div class="col-12"><button class="btn btn-primary">Add stock</button></div>
+    </form>{% else %}<div class="empty-state">Add a product before restocking.</div>{% endif %}
+  </section>
+  <section class="panel"><div class="panel-heading"><div><h2>Recent stock movements</h2><p>Restocks, initial entries, and sales</p></div></div>
+    {% if movements %}<div class="movement-list">{% for movement in movements %}<div class="movement-row"><div><strong>{{ movement.name }}</strong><small>{{ movement.brand }} · {{ movement.product_code }} · {{ movement.movement_type|title }} · {{ movement.created_at }}</small></div><div class="movement-qty {% if movement.quantity < 0 %}negative{% else %}positive{% endif %}">{{ '%+d'|format(movement.quantity) }} <small>→ {{ movement.quantity_after }}</small></div></div>{% endfor %}</div>{% else %}<div class="empty-state">No stock movements have been recorded.</div>{% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block title %}Something went wrong · Sky Cloud{% endblock %}
+{% block heading %}Unable to load this page{% endblock %}
+{% block content %}<section class="panel empty-error"><div class="error-mark">!</div><h2>We couldn't complete that request</h2><p>{{ message }}</p><a class="btn btn-primary" href="{{ url_for('dashboard.dashboard') }}">Back to overview</a></section>{% endblock %}
