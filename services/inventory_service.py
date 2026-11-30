@@ -3,7 +3,13 @@ from database import db_cursor
 from services.product_service import ValidationError
 
 
-def get_inventory(search="", status="all"):
+class PaginatedRows(list):
+    def __init__(self, rows, total):
+        super().__init__(rows)
+        self.total = total
+
+
+def get_inventory(search="", status="all", page=None, per_page=20):
     conditions = ["p.is_active=1"]
     params = []
     term = search.strip()
@@ -23,16 +29,30 @@ def get_inventory(search="", status="all"):
         params.append(LOW_STOCK_THRESHOLD)
     where_clause = " AND ".join(conditions)
     with db_cursor() as (_, cursor):
+        if page is not None:
+            cursor.execute(
+                f"SELECT COUNT(*) AS total FROM products p WHERE {where_clause}",
+                tuple(params),
+            )
+            total = cursor.fetchone()["total"]
+        else:
+            total = None
         cursor.execute(
             f"""SELECT p.product_id, p.product_code, p.brand, p.name, p.category,
                        p.quantity_in_stock,
                        CASE WHEN p.quantity_in_stock=0 THEN 'Out of stock'
                             WHEN p.quantity_in_stock<=%s THEN 'Low stock'
                             ELSE 'Available' END AS stock_status
-                FROM products p WHERE {where_clause} ORDER BY p.name""",
-            (LOW_STOCK_THRESHOLD, *params),
+                FROM products p WHERE {where_clause} ORDER BY p.name, p.brand, p.product_id
+                {"LIMIT %s OFFSET %s" if page is not None else ""}""",
+            (
+                LOW_STOCK_THRESHOLD,
+                *params,
+                *((per_page, (page - 1) * per_page) if page is not None else ())
+            ),
         )
-        return cursor.fetchall()
+        rows = cursor.fetchall()
+        return PaginatedRows(rows, total) if total is not None else rows
 
 
 def get_inventory_summary():

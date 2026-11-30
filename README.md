@@ -15,14 +15,14 @@ A Flask application for a small retail business. Python handles validation, calc
 ## Database relationships
 
 - One product can appear in many `sale_items`; its product record is archived rather than deleted.
-- One sale has many `sale_items`. Each line stores quantity, the original unit price, and its subtotal.
+- One sale has many `sale_items`. Each line stores quantity, the original unit price, and its subtotal. The sale also records the amount received and change due for its receipt.
 - One product has many `stock_movements`. Sales movements reference the related sale and stock changes are committed with the sale.
 - All tables use InnoDB. Foreign keys preserve transaction history and prevent accidental deletion of referenced records.
 
 ## Setup on Windows with XAMPP
 
 1. Install Python 3.10+ and XAMPP. In the XAMPP Control Panel, start **MySQL** (Apache is not needed).
-2. Open `http://localhost/phpmyadmin`, select **Import**, choose `database/inventory_sales_db.sql`, and run the import. This creates `inventory_sales_db`; new databases start with an empty product catalog. Re-importing safely adds the brand field to existing databases without erasing products or sales.
+2. Open `http://localhost/phpmyadmin`, select **Import**, choose `database/inventory_sales_db.sql`, and run the import. This creates `inventory_sales_db`; new databases start with an empty product catalog. Re-importing safely adds the brand, amount-received, and change fields to existing databases without erasing products or sales. Older sales are backfilled with the sale total as the amount received and zero change.
 3. In the project folder, create a local `.env` file based on `.env.example`. The project already ignores `.env`; keep the real password and secret key there, not in source control. For the standard XAMPP root account, set `DB_USER=root`, `DB_PASSWORD=` (empty) unless you configured a password.
 4. Open a terminal in the project folder and create/activate a virtual environment:
 

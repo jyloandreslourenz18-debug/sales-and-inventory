@@ -14,6 +14,12 @@ class ValidationError(ValueError):
 PRODUCT_BRANDS = ("Black", "Black Elite", "Mamba", "Other")
 
 
+class PaginatedRows(list):
+    def __init__(self, rows, total):
+        super().__init__(rows)
+        self.total = total
+
+
 def _product_values(form):
     brand = form.get("brand", "").strip()
     name = form.get("name", "").strip()
@@ -47,7 +53,15 @@ def _generated_product_code(cursor, product_id):
         suffix += 1
 
 
-def list_products(search="", include_archived=False, brand="", sellable_only=False):
+def list_products(
+    search="",
+    include_archived=False,
+    brand="",
+    sellable_only=False,
+    page=None,
+    per_page=20,
+    archived_only=False,
+):
     query = """
         SELECT product_id, product_code, brand, name, category, description, unit_price,
                quantity_in_stock, is_active, created_at
@@ -55,14 +69,40 @@ def list_products(search="", include_archived=False, brand="", sellable_only=Fal
         WHERE (%s = 1 OR is_active = 1)
           AND (%s = '' OR product_code LIKE %s OR brand LIKE %s OR name LIKE %s OR category LIKE %s)
           AND (%s = '' OR brand = %s)
+          AND (%s = 0 OR is_active = 0)
           AND (%s = 0 OR (unit_price > 0 AND quantity_in_stock > 0))
-        ORDER BY brand, name
+        ORDER BY name, brand, product_id
     """
     term = f"%{search.strip()}%"
     with db_cursor() as (_, cursor):
-        cursor.execute(
-            query,
-            (
+        if page is not None:
+            count_query = """
+                SELECT COUNT(*) AS total
+                FROM products
+                WHERE (%s = 1 OR is_active = 1)
+                  AND (%s = '' OR product_code LIKE %s OR brand LIKE %s OR name LIKE %s OR category LIKE %s)
+                  AND (%s = '' OR brand = %s)
+                  AND (%s = 0 OR is_active = 0)
+                  AND (%s = 0 OR (unit_price > 0 AND quantity_in_stock > 0))
+            """
+            cursor.execute(
+                count_query,
+                (
+                    int(include_archived),
+                    search.strip(),
+                    term,
+                    term,
+                    term,
+                    term,
+                    brand,
+                    brand,
+                    int(archived_only),
+                    int(sellable_only),
+                ),
+            )
+            total = cursor.fetchone()["total"]
+            query += " LIMIT %s OFFSET %s"
+            params = (
                 int(include_archived),
                 search.strip(),
                 term,
@@ -71,10 +111,31 @@ def list_products(search="", include_archived=False, brand="", sellable_only=Fal
                 term,
                 brand,
                 brand,
+                int(archived_only),
                 int(sellable_only),
-            ),
+                per_page,
+                (page - 1) * per_page,
+            )
+        else:
+            total = None
+            params = (
+                int(include_archived),
+                search.strip(),
+                term,
+                term,
+                term,
+                term,
+                brand,
+                brand,
+                int(archived_only),
+                int(sellable_only),
+            )
+        cursor.execute(
+            query,
+            params,
         )
-        return cursor.fetchall()
+        rows = cursor.fetchall()
+        return PaginatedRows(rows, total) if total is not None else rows
 
 
 def get_product(product_id):
@@ -157,4 +218,15 @@ def archive_product(product_id):
         )
         if cursor.rowcount == 0:
             raise ValidationError("Product was not found or has already been archived.")
+        connection.commit()
+
+
+def unarchive_product(product_id):
+    with db_cursor() as (connection, cursor):
+        cursor.execute(
+            "UPDATE products SET is_active=1 WHERE product_id=%s AND is_active=0",
+            (product_id,),
+        )
+        if cursor.rowcount == 0:
+            raise ValidationError("Product was not found or is already active.")
         connection.commit()

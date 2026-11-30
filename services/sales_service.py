@@ -1,11 +1,27 @@
 from collections import defaultdict
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from database import db_cursor
 from services.product_service import ValidationError
 
 
-def create_sale(lines):
+def create_sale(lines, amount_received):
+    try:
+        amount_received = Decimal(str(amount_received).strip())
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValidationError("Enter a valid payment amount.")
+    if not amount_received.is_finite() or amount_received < 0:
+        raise ValidationError("Payment amount cannot be negative.")
+    try:
+        rounded_payment = amount_received.quantize(Decimal("0.01"))
+    except InvalidOperation:
+        raise ValidationError("Enter a valid payment amount.")
+    if amount_received != rounded_payment:
+        raise ValidationError("Payment amount can have at most two decimal places.")
+    amount_received = rounded_payment
+    if amount_received > Decimal("9999999999.99"):
+        raise ValidationError("Payment amount is too large.")
+
     quantities = defaultdict(int)
     for line in lines:
         try:
@@ -63,9 +79,17 @@ def create_sale(lines):
                 }
             )
 
+        if amount_received < total:
+            raise ValidationError(
+                f"Payment is insufficient. Sale total is ₱{total:,.2f}."
+            )
+        change_amount = amount_received - total
+
         cursor.execute(
-            "INSERT INTO sales (total_amount, status) VALUES (%s, 'completed')",
-            (total,),
+            """INSERT INTO sales
+               (total_amount, amount_received, change_amount, status)
+               VALUES (%s, %s, %s, 'completed')""",
+            (total, amount_received, change_amount),
         )
         sale_id = cursor.lastrowid
         for item in sale_lines:
@@ -132,7 +156,8 @@ def list_sales(search="", start_date="", end_date=""):
 def get_sale(sale_id):
     with db_cursor() as (_, cursor):
         cursor.execute(
-            """SELECT sale_id, sale_datetime, total_amount, status
+            """SELECT sale_id, sale_datetime, total_amount, amount_received,
+                      change_amount, status
                FROM sales WHERE sale_id=%s""",
             (sale_id,),
         )

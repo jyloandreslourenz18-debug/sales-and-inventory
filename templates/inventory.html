@@ -15,6 +15,26 @@
   {% if products %}<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Code</th><th>Product</th><th>Brand</th><th>Category</th><th class="text-end">Current stock</th><th class="text-end">Low-stock at</th><th>Status</th></tr></thead><tbody>
   {% for product in products %}<tr><td>{{ product.product_code }}</td><td><strong>{{ product.name }}</strong></td><td>{{ product.brand }}</td><td>{{ product.category }}</td><td class="text-end fw-semibold">{{ product.quantity_in_stock }}</td><td class="text-end">{{ low_stock_threshold }}</td><td><span class="badge {% if product.stock_status=='Out of stock' %}text-bg-danger{% elif product.stock_status=='Low stock' %}text-bg-warning{% else %}text-bg-success{% endif %}">{{ product.stock_status }}</span></td></tr>{% endfor %}
   </tbody></table></div>{% else %}<div class="empty-state">No inventory items match these filters.</div>{% endif %}
+  {% if total_pages > 1 %}
+  <nav class="pagination-wrap" aria-label="Inventory pagination">
+    <span class="pagination-summary">Page {{ page }} of {{ total_pages }} · {{ total }} inventory items</span>
+    <ul class="pagination pagination-sm mb-0">
+      <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('inventory.inventory', q=search, status=status, page=page-1) }}">Previous</a>
+      </li>
+      {% for page_number in range(1, total_pages + 1) %}
+        {% if page_number == 1 or page_number == total_pages or (page_number >= page - 2 and page_number <= page + 2) %}
+        <li class="page-item {% if page_number == page %}active{% endif %}">
+          <a class="page-link" href="{{ url_for('inventory.inventory', q=search, status=status, page=page_number) }}">{{ page_number }}</a>
+        </li>
+        {% endif %}
+      {% endfor %}
+      <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('inventory.inventory', q=search, status=status, page=page+1) }}">Next</a>
+      </li>
+    </ul>
+  </nav>
+  {% endif %}
 </section>
 <div class="content-grid inventory-bottom">
   <section class="panel"><div class="panel-heading"><div><h2>Restock product</h2><p>Add units to active stock</p></div></div>

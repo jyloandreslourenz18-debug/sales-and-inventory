@@ -7,6 +7,7 @@ from services.product_service import (
     create_product,
     get_product,
     list_products,
+    unarchive_product,
     update_product,
 )
 
@@ -16,18 +17,41 @@ product_bp = Blueprint("products", __name__, url_prefix="/products")
 @product_bp.get("/")
 def products():
     try:
+        page = max(request.args.get("page", 1, type=int) or 1, 1)
+        per_page = 20
+        show_archived = request.args.get("show_archived") == "1"
+        search = request.args.get("q", "")
+        brand = request.args.get("brand", "")
         rows = list_products(
-            request.args.get("q", ""),
-            request.args.get("show_archived") == "1",
-            brand=request.args.get("brand", ""),
+            search,
+            show_archived,
+            brand=brand,
+            page=page,
+            per_page=per_page,
+            archived_only=show_archived,
         )
+        total = getattr(rows, "total", len(rows))
+        total_pages = max((total + per_page - 1) // per_page, 1)
+        page = min(page, total_pages)
+        if page != request.args.get("page", 1, type=int):
+            rows = list_products(
+                search,
+                show_archived,
+                brand=brand,
+                page=page,
+                per_page=per_page,
+                archived_only=show_archived,
+            )
         return render_template(
             "products.html",
             products=rows,
-            search=request.args.get("q", ""),
-            show_archived=request.args.get("show_archived") == "1",
-            brand=request.args.get("brand", ""),
+            search=search,
+            show_archived=show_archived,
+            brand=brand,
             product_brands=PRODUCT_BRANDS,
+            page=page,
+            total_pages=total_pages,
+            total=total,
         )
     except Exception:
         current_app.logger.exception("Unable to load products")
@@ -84,9 +108,24 @@ def archive(product_id):
     try:
         archive_product(product_id)
         flash("Product archived. Historical sales records are preserved.", "success")
+        return redirect(url_for("products.products", show_archived="1"))
     except ValidationError as error:
         flash(str(error), "warning")
     except Exception:
         current_app.logger.exception("Unable to archive product")
         flash("Product could not be archived.", "danger")
     return redirect(url_for("products.products"))
+
+
+@product_bp.post("/<int:product_id>/unarchive")
+def unarchive(product_id):
+    try:
+        unarchive_product(product_id)
+        flash("Product restored and active.", "success")
+        return redirect(url_for("products.products"))
+    except ValidationError as error:
+        flash(str(error), "warning")
+    except Exception:
+        current_app.logger.exception("Unable to unarchive product")
+        flash("Product could not be restored.", "danger")
+    return redirect(url_for("products.products", show_archived="1"))

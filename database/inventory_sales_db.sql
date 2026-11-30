@@ -52,10 +52,62 @@ CREATE TABLE IF NOT EXISTS sales (
     sale_id INT AUTO_INCREMENT PRIMARY KEY,
     sale_datetime DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     total_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    amount_received DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    change_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     status ENUM('completed', 'cancelled') NOT NULL DEFAULT 'completed',
     CONSTRAINT chk_sale_total CHECK (total_amount >= 0),
     INDEX idx_sales_datetime (sale_datetime)
 ) ENGINE=InnoDB;
+
+SET @sales_amount_received_exists = (
+    SELECT COUNT(*)
+    FROM information_schema.columns
+    WHERE table_schema = DATABASE()
+      AND table_name = 'sales'
+      AND column_name = 'amount_received'
+);
+SET @sales_amount_received_migration = IF(
+    @sales_amount_received_exists = 0,
+    'ALTER TABLE sales ADD COLUMN amount_received DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER total_amount',
+    'SELECT 1'
+);
+PREPARE sales_amount_received_migration FROM @sales_amount_received_migration;
+EXECUTE sales_amount_received_migration;
+DEALLOCATE PREPARE sales_amount_received_migration;
+
+SET @sales_change_amount_exists = (
+    SELECT COUNT(*)
+    FROM information_schema.columns
+    WHERE table_schema = DATABASE()
+      AND table_name = 'sales'
+      AND column_name = 'change_amount'
+);
+SET @sales_change_amount_migration = IF(
+    @sales_change_amount_exists = 0,
+    'ALTER TABLE sales ADD COLUMN change_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER amount_received',
+    'SELECT 1'
+);
+PREPARE sales_change_amount_migration FROM @sales_change_amount_migration;
+EXECUTE sales_change_amount_migration;
+DEALLOCATE PREPARE sales_change_amount_migration;
+
+SET @sales_amount_received_backfill = IF(
+    @sales_amount_received_exists = 0,
+    'UPDATE sales SET amount_received = total_amount',
+    'SELECT 1'
+);
+PREPARE sales_amount_received_backfill FROM @sales_amount_received_backfill;
+EXECUTE sales_amount_received_backfill;
+DEALLOCATE PREPARE sales_amount_received_backfill;
+
+SET @sales_change_amount_backfill = IF(
+    @sales_change_amount_exists = 0,
+    'UPDATE sales SET change_amount = 0.00',
+    'SELECT 1'
+);
+PREPARE sales_change_amount_backfill FROM @sales_change_amount_backfill;
+EXECUTE sales_change_amount_backfill;
+DEALLOCATE PREPARE sales_change_amount_backfill;
 
 CREATE TABLE IF NOT EXISTS sale_items (
     sale_item_id INT AUTO_INCREMENT PRIMARY KEY,

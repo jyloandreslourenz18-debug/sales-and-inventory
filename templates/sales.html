@@ -4,22 +4,24 @@
 {% block content %}
 <form id="sale-form" method="post" class="sale-layout">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <section class="panel">
+  <section class="panel sale-items-panel">
     <div class="panel-heading"><div><h2>Transaction items</h2><p>Select products and quantities. Stock is verified again when submitted.</p></div><button class="btn btn-outline-primary btn-sm" type="button" id="add-sale-item" {% if not products %}disabled{% endif %}>＋ Add item</button></div>
     {% if products %}
       <div id="sale-items">
         <div class="sale-line">
-          <div><label class="form-label">Product</label><select class="form-select sale-product" name="product_id" required><option value="">Choose product</option>{% for product in products %}<option value="{{ product.product_id }}" data-price="{{ product.unit_price }}" data-stock="{{ product.quantity_in_stock }}">{{ product.brand }} · {{ product.product_code }} · {{ product.name }} — ₱{{ '%.2f'|format(product.unit_price|float) }} ({{ product.quantity_in_stock }} available)</option>{% endfor %}</select></div>
-          <div><label class="form-label">Quantity</label><input class="form-control sale-quantity" name="quantity" type="number" min="1" step="1" value="1" required></div>
-          <div><label class="form-label">Unit price</label><div class="sale-price">₱0.00</div></div>
-          <div><label class="form-label">Subtotal</label><div class="sale-subtotal">₱0.00</div></div>
-          <button type="button" class="btn btn-outline-secondary remove-sale-item" aria-label="Remove item">×</button>
+        <div class="sale-product-picker"><label class="form-label">Product</label><input class="form-select sale-product-search" type="text" placeholder="Choose or search product" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" required><div class="sale-product-options" role="listbox" hidden><div class="sale-product-empty" hidden>No matching products.</div></div><select class="sale-product" name="product_id" hidden tabindex="-1" aria-hidden="true"><option value="">Choose product</option>{% for product in products %}<option value="{{ product.product_id }}" data-price="{{ product.unit_price }}" data-stock="{{ product.quantity_in_stock }}">{{ product.brand }} · {{ product.product_code }} · {{ product.name }} — ₱{{ '%.2f'|format(product.unit_price|float) }} ({{ product.quantity_in_stock }} available)</option>{% endfor %}</select></div>
+        <div><label class="form-label">Quantity</label><input class="form-control sale-quantity" name="quantity" type="number" min="1" step="1" value="1" required></div>
+        <div><label class="form-label">In stock</label><div class="sale-stock">—</div><small class="sale-stock-warning" aria-live="polite" hidden></small></div>
+        <div><label class="form-label">Unit price</label><div class="sale-price">₱0.00</div></div>
+        <div><label class="form-label">Subtotal</label><div class="sale-subtotal">₱0.00</div></div>
+        <button type="button" class="btn btn-outline-secondary remove-sale-item" aria-label="Remove item">×</button>
         </div>
       </div>
       <template id="sale-line-template">
         <div class="sale-line">
-          <div><label class="form-label">Product</label><select class="form-select sale-product" name="product_id" required><option value="">Choose product</option>{% for product in products %}<option value="{{ product.product_id }}" data-price="{{ product.unit_price }}" data-stock="{{ product.quantity_in_stock }}">{{ product.brand }} · {{ product.product_code }} · {{ product.name }} — ₱{{ '%.2f'|format(product.unit_price|float) }} ({{ product.quantity_in_stock }} available)</option>{% endfor %}</select></div>
+          <div class="sale-product-picker"><label class="form-label">Product</label><input class="form-select sale-product-search" type="text" placeholder="Choose or search product" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" required><div class="sale-product-options" role="listbox" hidden><div class="sale-product-empty" hidden>No matching products.</div></div><select class="sale-product" name="product_id" hidden tabindex="-1" aria-hidden="true"><option value="">Choose product</option>{% for product in products %}<option value="{{ product.product_id }}" data-price="{{ product.unit_price }}" data-stock="{{ product.quantity_in_stock }}">{{ product.brand }} · {{ product.product_code }} · {{ product.name }} — ₱{{ '%.2f'|format(product.unit_price|float) }} ({{ product.quantity_in_stock }} available)</option>{% endfor %}</select></div>
           <div><label class="form-label">Quantity</label><input class="form-control sale-quantity" name="quantity" type="number" min="1" step="1" value="1" required></div>
+          <div><label class="form-label">In stock</label><div class="sale-stock">—</div><small class="sale-stock-warning" aria-live="polite" hidden></small></div>
           <div><label class="form-label">Unit price</label><div class="sale-price">₱0.00</div></div>
           <div><label class="form-label">Subtotal</label><div class="sale-subtotal">₱0.00</div></div>
           <button type="button" class="btn btn-outline-secondary remove-sale-item" aria-label="Remove item">×</button>
@@ -30,8 +32,10 @@
   <aside class="panel sale-summary">
     <div class="panel-heading"><div><h2>Review sale</h2><p>Confirm the transaction total</p></div></div>
     <div class="summary-total"><span>Transaction total</span><strong id="sale-total">₱0.00</strong></div>
+    <div class="payment-field"><label class="form-label" for="amount-received">Amount received</label><input class="form-control" id="amount-received" name="amount_received" type="number" min="0" step="0.01" inputmode="decimal" value="{{ amount_received }}" placeholder="0.00" required><small id="payment-message" class="payment-message" aria-live="polite">Enter the amount received to calculate change.</small></div>
+    <div class="summary-total change-total"><span>Change</span><strong id="sale-change">₱0.00</strong></div>
     <p class="form-hint">Only products with a selling price are listed. The system checks current prices and stock before saving a sale.</p>
-    <button class="btn btn-primary w-100" type="submit" {% if not products %}disabled{% endif %}>Complete sale</button>
+    <button class="btn btn-primary w-100" id="complete-sale" type="submit" disabled>Complete sale</button>
   </aside>
 </form>
 {% endblock %}

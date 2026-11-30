@@ -1,24 +1,69 @@
 {% extends "base.html" %}
-{% block title %}Products · Sky Cloud{% endblock %}
-{% block heading %}Products{% endblock %}
+{% block title %}{% if show_archived %}Archived products{% else %}Products{% endif %} · Sky Cloud{% endblock %}
+{% block heading %}{% if show_archived %}Archived products{% else %}Products{% endif %}{% endblock %}
 {% block content %}
 <div class="toolbar">
-  <form class="search-form" method="get"><input class="form-control" name="q" value="{{ search }}" placeholder="Search code, brand, name, or category"><select class="form-select" name="brand"><option value="">All brands</option>{% for product_brand in product_brands %}<option value="{{ product_brand }}" {% if brand == product_brand %}selected{% endif %}>{{ product_brand }}</option>{% endfor %}</select><label class="form-check"><input class="form-check-input" type="checkbox" name="show_archived" value="1" {% if show_archived %}checked{% endif %}><span>Include archived</span></label><button class="btn btn-outline-secondary">Search</button></form>
-  <a class="btn btn-primary" href="{{ url_for('products.new_product') }}">＋ Add product</a>
+  <form class="search-form" method="get">
+    {% if show_archived %}<input type="hidden" name="show_archived" value="1">{% endif %}
+    <input class="form-control" name="q" value="{{ search }}" placeholder="Search code, brand, name, or category">
+    <select class="form-select" name="brand" aria-label="Filter by brand">
+      <option value="">All brands</option>
+      {% for product_brand in product_brands %}<option value="{{ product_brand }}" {% if brand == product_brand %}selected{% endif %}>{{ product_brand }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-outline-secondary">Search</button>
+  </form>
+  {% if show_archived %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('products.products') }}">Back to products</a>
+  {% else %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('products.products', show_archived='1') }}">Archived products</a>
+    <a class="btn btn-primary" href="{{ url_for('products.new_product') }}">＋ Add product</a>
+  {% endif %}
 </div>
 <section class="panel">
   {% if products %}
   <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Product</th><th>Brand</th><th>Category</th><th class="text-end">Unit price</th><th class="text-end">Stock</th><th>Status</th><th class="text-end">Actions</th></tr></thead><tbody>
   {% for product in products %}
-    {% if loop.changed(product.brand) %}<tr class="table-light"><th colspan="7">{{ product.brand }}</th></tr>{% endif %}
     <tr>
       <td><strong>{{ product.name }}</strong><small class="table-subtext">{{ product.product_code }}</small></td>
       <td>{{ product.brand }}</td><td>{{ product.category }}</td><td class="text-end">{{ "₱{:,.2f}".format(product.unit_price|float) }}</td><td class="text-end">{{ product.quantity_in_stock }}</td>
       <td>{% if not product.is_active %}<span class="badge text-bg-secondary">Archived</span>{% elif product.unit_price|float <= 0 %}<span class="badge text-bg-info">Needs price</span>{% elif product.quantity_in_stock == 0 %}<span class="badge text-bg-danger">Out of stock</span>{% elif product.quantity_in_stock <= low_stock_threshold %}<span class="badge text-bg-warning">Low stock</span>{% else %}<span class="badge text-bg-success">Active</span>{% endif %}</td>
-      <td class="text-end text-nowrap">{% if product.is_active %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('products.edit_product', product_id=product.product_id) }}">Edit</a><form class="d-inline" method="post" action="{{ url_for('products.archive', product_id=product.product_id) }}" data-confirm="Archive {{ product.name }}? Historical sales will be preserved."><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-outline-danger">Archive</button></form>{% endif %}</td>
+      <td class="text-end text-nowrap">
+        {% if product.is_active %}
+          <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('products.edit_product', product_id=product.product_id) }}">Edit</a>
+          <form class="d-inline" method="post" action="{{ url_for('products.archive', product_id=product.product_id) }}" data-confirm="Archive {{ product.name }}? Historical sales will be preserved, and you can restore this product later." data-confirm-title="Archive product" data-confirm-label="Archive product" data-confirm-icon="archive" data-confirm-variant="danger">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-sm btn-outline-danger">Archive</button>
+          </form>
+        {% else %}
+          <form class="d-inline" method="post" action="{{ url_for('products.unarchive', product_id=product.product_id) }}" data-confirm="Restore {{ product.name }} to your active product list?" data-confirm-title="Restore product" data-confirm-label="Restore product" data-confirm-icon="restore" data-confirm-variant="success">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-sm btn-outline-success">Unarchive</button>
+          </form>
+        {% endif %}
+      </td>
     </tr>
   {% endfor %}
   </tbody></table></div>
-  {% else %}<div class="empty-state">No products match your search. Add your first product to get started.</div>{% endif %}
+  {% else %}<div class="empty-state">{% if show_archived %}No archived products match your search.{% else %}No products match your search. Add your first product to get started.{% endif %}</div>{% endif %}
+  {% if total_pages > 1 %}
+  <nav class="pagination-wrap" aria-label="Products pagination">
+    <span class="pagination-summary">Page {{ page }} of {{ total_pages }} · {{ total }} products</span>
+    <ul class="pagination pagination-sm mb-0">
+      <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('products.products', q=search, brand=brand, show_archived='1' if show_archived else None, page=page-1) }}" aria-label="Previous">Previous</a>
+      </li>
+      {% for page_number in range(1, total_pages + 1) %}
+        {% if page_number == 1 or page_number == total_pages or (page_number >= page - 2 and page_number <= page + 2) %}
+        <li class="page-item {% if page_number == page %}active{% endif %}">
+          <a class="page-link" href="{{ url_for('products.products', q=search, brand=brand, show_archived='1' if show_archived else None, page=page_number) }}">{{ page_number }}</a>
+        </li>
+        {% endif %}
+      {% endfor %}
+      <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('products.products', q=search, brand=brand, show_archived='1' if show_archived else None, page=page+1) }}" aria-label="Next">Next</a>
+      </li>
+    </ul>
+  </nav>
+  {% endif %}
 </section>
 {% endblock %}

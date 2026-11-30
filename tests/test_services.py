@@ -4,7 +4,14 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from services.inventory_service import get_inventory, get_inventory_summary
-from services.product_service import ValidationError, _product_values, create_product, update_product
+from services.product_service import (
+    ValidationError,
+    _product_values,
+    create_product,
+    list_products,
+    unarchive_product,
+    update_product,
+)
 from services.report_service import current_inventory
 from services.sales_service import create_sale
 
@@ -75,6 +82,15 @@ class FakeProductCursor:
 
     def fetchone(self):
         return self.result
+
+
+class FakeArchiveCursor:
+    def __init__(self, rowcount):
+        self.rowcount = rowcount
+        self.executed = []
+
+    def execute(self, query, params=()):
+        self.executed.append((query, params))
 
 
 class ProductValidationTests(unittest.TestCase):
@@ -165,6 +181,39 @@ class ProductCodeGenerationTests(unittest.TestCase):
         self.assertTrue(connection.committed)
 
 
+class ProductUnarchiveTests(unittest.TestCase):
+    def test_unarchive_activates_product_and_commits(self):
+        connection = FakeConnection()
+        cursor = FakeArchiveCursor(rowcount=1)
+
+        @contextmanager
+        def fake_db_cursor():
+            yield connection, cursor
+
+        with patch("services.product_service.db_cursor", fake_db_cursor):
+            unarchive_product(125)
+
+        self.assertEqual(
+            cursor.executed,
+            [("UPDATE products SET is_active=1 WHERE product_id=%s AND is_active=0", (125,))],
+        )
+        self.assertTrue(connection.committed)
+
+    def test_unarchive_rejects_missing_or_active_product(self):
+        connection = FakeConnection()
+        cursor = FakeArchiveCursor(rowcount=0)
+
+        @contextmanager
+        def fake_db_cursor():
+            yield connection, cursor
+
+        with patch("services.product_service.db_cursor", fake_db_cursor):
+            with self.assertRaisesRegex(ValidationError, "already active"):
+                unarchive_product(125)
+
+        self.assertFalse(connection.committed)
+
+
 class QueryRecordingCursor:
     def __init__(self):
         self.query = ""
@@ -179,6 +228,93 @@ class QueryRecordingCursor:
 
     def fetchone(self):
         return {}
+
+
+class PaginationCursor:
+    def __init__(self):
+        self.executed = []
+
+    def execute(self, query, params=()):
+        self.executed.append((" ".join(query.split()), params))
+
+    def fetchone(self):
+        return {"total": 25}
+
+    def fetchall(self):
+        return []
+
+
+class PaginationTests(unittest.TestCase):
+    def test_all_brands_does_not_restrict_the_product_query(self):
+        cursor = PaginationCursor()
+
+        @contextmanager
+        def fake_db_cursor():
+            yield None, cursor
+
+        with patch("services.product_service.db_cursor", fake_db_cursor):
+            list_products(
+                brand="",
+                page=1,
+            )
+
+        query, params = cursor.executed[1]
+        self.assertIn("AND (%s = '' OR brand = %s)", query)
+        self.assertEqual(params[6:10], ("", "", 0, 0))
+
+    def test_archived_only_filter_is_applied(self):
+        cursor = PaginationCursor()
+
+        @contextmanager
+        def fake_db_cursor():
+            yield None, cursor
+
+        with patch("services.product_service.db_cursor", fake_db_cursor):
+            list_products(
+                include_archived=True,
+                brand="Mamba",
+                page=2,
+                per_page=10,
+                archived_only=True,
+            )
+
+        count_query, count_params = cursor.executed[0]
+        query, params = cursor.executed[1]
+        self.assertIn("AND (%s = 0 OR is_active = 0)", count_query)
+        self.assertIn("AND (%s = 0 OR is_active = 0)", query)
+        self.assertEqual(params[6:10], ("Mamba", "Mamba", 1, 0))
+        self.assertEqual(count_params[6:10], params[6:10])
+        self.assertEqual(params[-2:], (10, 10))
+
+    def test_products_are_sorted_by_name_before_database_pagination(self):
+        cursor = PaginationCursor()
+
+        @contextmanager
+        def fake_db_cursor():
+            yield None, cursor
+
+        with patch("services.product_service.db_cursor", fake_db_cursor):
+            products = list_products(page=2, per_page=10)
+
+        query, params = cursor.executed[-1]
+        self.assertIn("ORDER BY name, brand, product_id LIMIT %s OFFSET %s", query)
+        self.assertEqual(params[-2:], (10, 10))
+        self.assertEqual(products.total, 25)
+
+    def test_inventory_is_sorted_by_name_before_database_pagination(self):
+        cursor = PaginationCursor()
+
+        @contextmanager
+        def fake_db_cursor():
+            yield None, cursor
+
+        with patch("services.inventory_service.db_cursor", fake_db_cursor):
+            products = get_inventory(page=2, per_page=10)
+
+        query, params = cursor.executed[-1]
+        self.assertIn("ORDER BY p.name, p.brand, p.product_id LIMIT %s OFFSET %s", query)
+        self.assertEqual(params[-2:], (10, 10))
+        self.assertEqual(products.total, 25)
 
 
 class LowStockThresholdTests(unittest.TestCase):
@@ -269,27 +405,32 @@ class SalesTransactionTests(unittest.TestCase):
             [
                 {"product_id": "1", "quantity": "2"},
                 {"product_id": "2", "quantity": "3"},
-            ]
+            ],
+            "20.00",
         )
         sale_insert = next(
             params for query, params in self.cursor.executed if "INSERT INTO sales" in query
         )
         self.assertEqual(sale_id, 41)
-        self.assertEqual(sale_insert, (Decimal("14.00"),))
+        self.assertEqual(
+            sale_insert,
+            (Decimal("14.00"), Decimal("20.00"), Decimal("6.00")),
+        )
         self.assertTrue(self.connection.started)
         self.assertTrue(self.connection.committed)
         self.assertFalse(self.connection.rolled_back)
 
     def test_insufficient_stock_rolls_back(self):
         with self.assertRaises(ValidationError):
-            create_sale([{"product_id": "2", "quantity": "6"}])
+            create_sale([{"product_id": "2", "quantity": "6"}], "20.00")
         self.assertTrue(self.connection.rolled_back)
         self.assertFalse(self.connection.committed)
+        self.assertFalse(any("INSERT INTO sales" in query for query, _ in self.cursor.executed))
 
     def test_zero_price_product_cannot_be_sold(self):
         self.products[2]["unit_price"] = Decimal("0.00")
         with self.assertRaisesRegex(ValidationError, "Set a selling price"):
-            create_sale([{"product_id": "2", "quantity": "1"}])
+            create_sale([{"product_id": "2", "quantity": "1"}], "20.00")
         self.assertTrue(self.connection.rolled_back)
         self.assertFalse(self.connection.committed)
         self.assertFalse(any("INSERT INTO sales" in query for query, _ in self.cursor.executed))
@@ -299,17 +440,29 @@ class SalesTransactionTests(unittest.TestCase):
             [
                 {"product_id": "1", "quantity": "1"},
                 {"product_id": "1", "quantity": "2"},
-            ]
+            ],
+            "10.00",
         )
         item_insert = next(
             params for query, params in self.cursor.executed if "INSERT INTO sale_items" in query
         )
         self.assertEqual(item_insert[2], 3)
 
+    def test_insufficient_payment_rejects_sale_before_insert(self):
+        with self.assertRaisesRegex(ValidationError, "Payment is insufficient"):
+            create_sale([{"product_id": "1", "quantity": "1"}], "2.49")
+
+        self.assertTrue(self.connection.rolled_back)
+        self.assertFalse(any("INSERT INTO sales" in query for query, _ in self.cursor.executed))
+
+    def test_payment_rejects_more_than_two_decimal_places(self):
+        with self.assertRaisesRegex(ValidationError, "at most two decimal places"):
+            create_sale([{"product_id": "1", "quantity": "1"}], "3.001")
+
     def test_database_write_failure_rolls_back_transaction(self):
         self.cursor.fail_on = "INSERT INTO sale_items"
         with self.assertRaisesRegex(RuntimeError, "Injected database write failure"):
-            create_sale([{"product_id": "1", "quantity": "1"}])
+            create_sale([{"product_id": "1", "quantity": "1"}], "10.00")
         self.assertTrue(self.connection.rolled_back)
         self.assertFalse(self.connection.committed)
 

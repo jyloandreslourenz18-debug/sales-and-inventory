@@ -106,6 +106,20 @@ def create_app():
                         message="Database schema is incomplete. Import database/inventory_sales_db.sql.",
                         missing_columns=missing_columns,
                     ), 503
+                cursor.execute(
+                    """SELECT column_name FROM information_schema.columns
+                       WHERE table_schema=DATABASE() AND table_name='sales'"""
+                )
+                sales_columns = {row["column_name"] for row in cursor.fetchall()}
+                missing_sales_columns = sorted(
+                    {"amount_received", "change_amount"} - sales_columns
+                )
+                if missing_sales_columns:
+                    return jsonify(
+                        status="error",
+                        message="Database schema is incomplete. Import database/inventory_sales_db.sql.",
+                        missing_columns=missing_sales_columns,
+                    ), 503
                 cursor.execute("SELECT DATABASE() AS database_name")
                 database_name = cursor.fetchone()["database_name"]
             return jsonify(status="success", database=database_name)

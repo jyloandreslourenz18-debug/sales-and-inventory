@@ -2,7 +2,7 @@
 {% block title %}Reports · Sky Cloud{% endblock %}
 {% block heading %}Reports &amp; analytics{% endblock %}
 {% block content %}
-<section class="panel report-filter">
+<section class="panel report-filter no-print">
   <form method="get" class="row g-3 align-items-end">
     <div class="col-md-4"><label class="form-label" for="report-type">Report</label><select class="form-select" id="report-type" name="type"><option value="daily" {% if report_type=='daily' %}selected{% endif %}>Daily sales</option><option value="monthly" {% if report_type=='monthly' %}selected{% endif %}>Monthly sales</option><option value="inventory" {% if report_type=='inventory' %}selected{% endif %}>Current inventory</option><option value="low_stock" {% if report_type=='low_stock' %}selected{% endif %}>Low-stock products</option></select></div>
     <div class="col-md-3 date-range"><label class="form-label" for="start-date">Start date</label><input class="form-control" id="start-date" type="date" name="start_date" value="{{ start_date }}"></div>
@@ -13,10 +13,10 @@
 </section>
 {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
 {% if summary %}
-<div class="stat-grid report-stats"><article class="stat-card"><span class="stat-label">Total sales</span><strong>{{ "₱{:,.2f}".format(summary.total_sales|float) }}</strong><span class="stat-note">For selected period</span></article><article class="stat-card"><span class="stat-label">Transactions</span><strong>{{ summary.transaction_count }}</strong><span class="stat-note">Completed sales</span></article></div>
+<div class="stat-grid report-stats {% if report_type in ['daily', 'monthly'] %}no-print{% endif %}"><article class="stat-card"><span class="stat-label">Total sales</span><strong>{{ "₱{:,.2f}".format(summary.total_sales|float) }}</strong><span class="stat-note">For selected period</span></article><article class="stat-card"><span class="stat-label">Transactions</span><strong>{{ summary.transaction_count }}</strong><span class="stat-note">Completed sales</span></article></div>
 {% endif %}
-<section class="panel">
-  <div class="panel-heading"><div><h2>{% if report_type=='inventory' %}Current inventory report{% elif report_type=='low_stock' %}Low-stock products report{% elif report_type=='monthly' %}Monthly sales report{% else %}Daily sales report{% endif %}</h2><p>Generated from saved database records</p></div><button class="btn btn-outline-secondary btn-sm no-print" type="button" onclick="window.print()">Print</button></div>
+<section class="panel {% if report_type in ['daily', 'monthly'] %}sales-report-results{% endif %}">
+  <div class="panel-heading {% if report_type in ['daily', 'monthly'] %}no-print{% endif %}"><div><h2>{% if report_type=='inventory' %}Current inventory report{% elif report_type=='low_stock' %}Low-stock products report{% elif report_type=='monthly' %}Monthly sales report{% else %}Daily sales report{% endif %}</h2><p>Generated from saved database records</p></div><button class="btn btn-outline-secondary btn-sm no-print" type="button" onclick="window.print()">Print</button></div>
   {% if report_type in ['inventory', 'low_stock'] %}
     {% if rows %}<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Product code</th><th>Product</th><th>Brand</th><th>Category</th><th class="text-end">Current stock</th><th class="text-end">Low-stock at</th><th>Status</th></tr></thead><tbody>{% for row in rows %}<tr><td>{{ row.product_code }}</td><td>{{ row.name }}</td><td>{{ row.brand }}</td><td>{{ row.category }}</td><td class="text-end">{{ row.quantity_in_stock }}</td><td class="text-end">{{ low_stock_threshold }}</td><td>{{ row.stock_status }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state">No products in this report.</div>{% endif %}
   {% else %}
@@ -24,6 +24,6 @@
   {% endif %}
 </section>
 {% if summary and best_sellers %}
-<section class="panel mt-4"><div class="panel-heading"><div><h2>Best-selling products</h2><p>Ranked by units sold in the selected period</p></div></div><div class="table-responsive"><table class="table align-middle"><thead><tr><th>Product</th><th>Brand</th><th class="text-end">Units sold</th><th class="text-end">Sales amount</th></tr></thead><tbody>{% for item in best_sellers %}<tr><td><strong>{{ item.name }}</strong><small class="table-subtext">{{ item.product_code }}</small></td><td>{{ item.brand }}</td><td class="text-end">{{ item.quantity_sold }}</td><td class="text-end">{{ "₱{:,.2f}".format(item.sales_amount|float) }}</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel mt-4 {% if report_type in ['daily', 'monthly'] %}no-print{% endif %}"><div class="panel-heading"><div><h2>Best-selling products</h2><p>Ranked by units sold in the selected period</p></div></div><div class="table-responsive"><table class="table align-middle"><thead><tr><th>Product</th><th>Brand</th><th class="text-end">Units sold</th><th class="text-end">Sales amount</th></tr></thead><tbody>{% for item in best_sellers %}<tr><td><strong>{{ item.name }}</strong><small class="table-subtext">{{ item.product_code }}</small></td><td>{{ item.brand }}</td><td class="text-end">{{ item.quantity_sold }}</td><td class="text-end">{{ "₱{:,.2f}".format(item.sales_amount|float) }}</td></tr>{% endfor %}</tbody></table></div></section>
 {% endif %}
 {% endblock %}

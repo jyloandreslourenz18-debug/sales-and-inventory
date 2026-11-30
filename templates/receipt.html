@@ -11,7 +11,7 @@
   <div class="receipt-meta"><div><span>Transaction</span><strong>#{{ sale.sale_id }}</strong></div><div><span>Date &amp; time</span><strong>{{ sale.sale_datetime }}</strong></div><div><span>Status</span><strong>{{ sale.status|title }}</strong></div></div>
   <div class="table-responsive"><table class="table"><thead><tr><th>Product</th><th class="text-end">Qty</th><th class="text-end">Price</th><th class="text-end">Subtotal</th></tr></thead><tbody>
     {% for item in sale['items'] %}<tr><td><strong>{{ item.name }}</strong><small class="table-subtext">{{ item.brand }} · {{ item.product_code }}</small></td><td class="text-end">{{ item.quantity }}</td><td class="text-end">{{ "₱{:,.2f}".format(item.unit_price|float) }}</td><td class="text-end">{{ "₱{:,.2f}".format(item.line_subtotal|float) }}</td></tr>{% endfor %}
-  </tbody><tfoot><tr><th colspan="3" class="text-end">Total</th><th class="text-end receipt-total">{{ "₱{:,.2f}".format(sale.total_amount|float) }}</th></tr></tfoot></table></div>
+  </tbody><tfoot><tr><th colspan="3" class="text-end">Total</th><th class="text-end receipt-total">{{ "₱{:,.2f}".format(sale.total_amount|float) }}</th></tr><tr><td colspan="3" class="text-end">Amount received</td><td class="text-end">{{ "₱{:,.2f}".format(sale.amount_received|float) }}</td></tr><tr><td colspan="3" class="text-end">Change</td><td class="text-end receipt-total">{{ "₱{:,.2f}".format(sale.change_amount|float) }}</td></tr></tfoot></table></div>
   <p class="receipt-thanks">Thank you for your purchase.</p>
 </section>
 {% endblock %}

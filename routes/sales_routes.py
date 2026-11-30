@@ -10,6 +10,11 @@ sales_bp = Blueprint("sales", __name__, url_prefix="/sales")
 
 @sales_bp.route("/", methods=["GET", "POST"])
 def new_sale():
+    amount_received = (
+        request.form.get("amount_received", "")
+        if request.method == "POST"
+        else ""
+    )
     if request.method == "POST":
         products = request.form.getlist("product_id")
         quantities = request.form.getlist("quantity")
@@ -21,7 +26,8 @@ def new_sale():
                     [
                         {"product_id": product_id, "quantity": quantity}
                         for product_id, quantity in zip(products, quantities)
-                    ]
+                    ],
+                    amount_received,
                 )
                 flash(f"Sale #{sale_id} completed.", "success")
                 return redirect(url_for("sales.receipt", sale_id=sale_id))
@@ -32,7 +38,11 @@ def new_sale():
                 flash("Sale could not be completed. No stock was deducted; check the database and retry.", "danger")
     try:
         products = list_products(sellable_only=True)
-        return render_template("sales.html", products=products)
+        return render_template(
+            "sales.html",
+            products=products,
+            amount_received=amount_received,
+        )
     except Exception:
         current_app.logger.exception("Unable to load sales form")
         return render_template("error.html", message="Sales form could not be loaded. Verify the database schema."), 503
