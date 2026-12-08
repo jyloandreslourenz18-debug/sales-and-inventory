@@ -35,8 +35,13 @@ def sales_report(start_date, end_date):
         summary = cursor.fetchone()
         cursor.execute(
             """SELECT s.sale_id, s.sale_datetime, s.total_amount,
-                      COUNT(si.sale_item_id) AS item_count
+                      COUNT(si.sale_item_id) AS item_count,
+                      GROUP_CONCAT(
+                          CONCAT(p.product_code, ' - ', p.name)
+                          ORDER BY p.product_code SEPARATOR ' | '
+                      ) AS products_sold
                FROM sales s LEFT JOIN sale_items si ON si.sale_id=s.sale_id
+               LEFT JOIN products p ON p.product_id=si.product_id
                WHERE s.status='completed'
                  AND s.sale_datetime >= %s
                  AND s.sale_datetime < DATE_ADD(%s, INTERVAL 1 DAY)

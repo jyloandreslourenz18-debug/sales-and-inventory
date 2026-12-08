@@ -131,9 +131,20 @@ def create_sale(lines, amount_received):
 def list_sales(search="", start_date="", end_date=""):
     conditions = ["s.status='completed'"]
     params = []
-    if search.strip():
-        conditions.append("CAST(s.sale_id AS CHAR) LIKE %s")
-        params.append(f"%{search.strip()}%")
+    search = search.strip()
+    if search:
+        search_pattern = f"%{search}%"
+        conditions.append(
+            """(CAST(s.sale_id AS CHAR) LIKE %s OR EXISTS (
+                   SELECT 1 FROM sale_items searched_item
+                   JOIN products searched_product
+                     ON searched_product.product_id=searched_item.product_id
+                   WHERE searched_item.sale_id=s.sale_id
+                     AND (searched_product.product_code LIKE %s
+                          OR searched_product.name LIKE %s)
+               ))"""
+        )
+        params.extend((search_pattern, search_pattern, search_pattern))
     if start_date:
         conditions.append("s.sale_datetime >= %s")
         params.append(f"{start_date} 00:00:00")
@@ -143,8 +154,13 @@ def list_sales(search="", start_date="", end_date=""):
     with db_cursor() as (_, cursor):
         cursor.execute(
             f"""SELECT s.sale_id, s.sale_datetime, s.total_amount, s.status,
-                       COUNT(si.sale_item_id) AS item_count
+                       COUNT(si.sale_item_id) AS item_count,
+                       GROUP_CONCAT(
+                           CONCAT(p.product_code, ' - ', p.name)
+                           ORDER BY p.product_code SEPARATOR ' | '
+                       ) AS products_sold
                 FROM sales s LEFT JOIN sale_items si ON si.sale_id=s.sale_id
+                LEFT JOIN products p ON p.product_id=si.product_id
                 WHERE {' AND '.join(conditions)}
                 GROUP BY s.sale_id, s.sale_datetime, s.total_amount, s.status
                 ORDER BY s.sale_datetime DESC""",

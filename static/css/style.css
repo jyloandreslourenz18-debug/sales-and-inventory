@@ -112,6 +112,7 @@ a:hover { color: #9ce8ed; }
 .change-total { margin-bottom: 14px; }
 .form-hint { margin: 14px 0; font-size: 11px; line-height: 1.6; }
 .history-filters .form-control { max-width: 175px; }
+.sales-product-list { min-width: 220px; max-width: 420px; color: #d5e0e5; white-space: normal; }
 .receipt-actions { display: flex; justify-content: space-between; margin-bottom: 15px; }
 .receipt { max-width: 790px; margin: auto; padding: 34px; }
 .receipt-brand { display: flex; align-items: center; gap: 13px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }

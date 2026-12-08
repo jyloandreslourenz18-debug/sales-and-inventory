@@ -12,8 +12,8 @@ from services.product_service import (
     unarchive_product,
     update_product,
 )
-from services.report_service import current_inventory
-from services.sales_service import create_sale
+from services.report_service import current_inventory, sales_report
+from services.sales_service import create_sale, list_sales
 
 
 class FakeConnection:
@@ -363,6 +363,37 @@ class LowStockThresholdTests(unittest.TestCase):
         self.assertIn("quantity_in_stock <= %s", cursor.query)
         self.assertIn("quantity_in_stock<=%s THEN 'Low stock'", cursor.query)
         self.assertEqual(cursor.params, (10, 10))
+
+
+class SalesProductCodeQueryTests(unittest.TestCase):
+    def test_sales_history_includes_product_codes_and_searches_by_product(self):
+        cursor = QueryRecordingCursor()
+
+        @contextmanager
+        def fake_db_cursor():
+            yield None, cursor
+
+        with patch("services.sales_service.db_cursor", fake_db_cursor):
+            list_sales(search="SKU-1")
+
+        self.assertIn("GROUP_CONCAT", cursor.query)
+        self.assertIn("p.product_code", cursor.query)
+        self.assertIn("EXISTS", cursor.query)
+        self.assertEqual(cursor.params[:3], ("%SKU-1%", "%SKU-1%", "%SKU-1%"))
+
+    def test_sales_report_includes_product_codes_per_transaction(self):
+        cursor = QueryRecordingCursor()
+
+        @contextmanager
+        def fake_db_cursor():
+            yield None, cursor
+
+        with patch("services.report_service.db_cursor", fake_db_cursor):
+            sales_report("2026-11-01", "2026-11-30")
+
+        self.assertIn("GROUP_CONCAT", cursor.query)
+        self.assertIn("p.product_code", cursor.query)
+        self.assertIn("AS products_sold", cursor.query)
 
 
 class SalesTransactionTests(unittest.TestCase):

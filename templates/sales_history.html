@@ -3,12 +3,12 @@
 {% block heading %}Sales history{% endblock %}
 {% block content %}
 <div class="toolbar">
-  <form class="search-form history-filters" method="get"><input class="form-control" name="q" value="{{ search }}" placeholder="Transaction ID"><input class="form-control" type="date" name="start_date" value="{{ start_date }}"><input class="form-control" type="date" name="end_date" value="{{ end_date }}"><button class="btn btn-outline-secondary">Filter</button><a class="btn btn-link" href="{{ url_for('sales.history') }}">Clear</a></form>
+  <form class="search-form history-filters" method="get"><input class="form-control" name="q" value="{{ search }}" placeholder="Transaction ID, product code, or name"><input class="form-control" type="date" name="start_date" value="{{ start_date }}"><input class="form-control" type="date" name="end_date" value="{{ end_date }}"><button class="btn btn-outline-secondary">Filter</button><a class="btn btn-link" href="{{ url_for('sales.history') }}">Clear</a></form>
   <a class="btn btn-primary" href="{{ url_for('sales.new_sale') }}">＋ New sale</a>
 </div>
 <section class="panel">
-  {% if sales %}<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Transaction ID</th><th>Date &amp; time</th><th>Number of items</th><th class="text-end">Total amount</th><th>Status</th><th></th></tr></thead><tbody>
-  {% for sale in sales %}<tr><td class="fw-semibold">#{{ sale.sale_id }}</td><td>{{ sale.sale_datetime }}</td><td>{{ sale.item_count }}</td><td class="text-end fw-semibold">{{ "₱{:,.2f}".format(sale.total_amount|float) }}</td><td><span class="badge text-bg-success">{{ sale.status|title }}</span></td><td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('sales.receipt', sale_id=sale.sale_id) }}">Receipt</a></td></tr>{% endfor %}
+  {% if sales %}<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Transaction ID</th><th>Products sold · code</th><th>Date &amp; time</th><th>Number of items</th><th class="text-end">Total amount</th><th>Status</th><th></th></tr></thead><tbody>
+  {% for sale in sales %}<tr><td class="fw-semibold">#{{ sale.sale_id }}</td><td class="sales-product-list">{{ sale.products_sold or 'Product details unavailable' }}</td><td>{{ sale.sale_datetime }}</td><td>{{ sale.item_count }}</td><td class="text-end fw-semibold">{{ "₱{:,.2f}".format(sale.total_amount|float) }}</td><td><span class="badge text-bg-success">{{ sale.status|title }}</span></td><td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('sales.receipt', sale_id=sale.sale_id) }}">Receipt</a></td></tr>{% endfor %}
   </tbody></table></div>{% else %}<div class="empty-state">No transactions found for these filters.</div>{% endif %}
 </section>
 {% endblock %}

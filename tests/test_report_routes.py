@@ -35,6 +35,7 @@ class ReportPrintTests(unittest.TestCase):
                     "sale_datetime": "2026-11-26 10:00",
                     "item_count": 2,
                     "total_amount": 20,
+                    "products_sold": "PROD-000001 - Sample product",
                 }
             ],
         ),
@@ -49,6 +50,8 @@ class ReportPrintTests(unittest.TestCase):
         self.assertIn('class="panel mt-4 no-print"', html)
         self.assertIn("Transaction ID", html)
         self.assertIn("#7", html)
+        self.assertIn("PROD-000001 - Sample product", html)
+        self.assertIn("<th>Product code</th>", html)
 
 
 if __name__ == "__main__":

@@ -82,6 +82,33 @@ class SalesRouteTests(unittest.TestCase):
         )
 
     @patch(
+        "routes.sales_routes.list_sales",
+        return_value=[
+            {
+                "sale_id": 7,
+                "sale_datetime": "2026-11-26 10:00",
+                "item_count": 1,
+                "total_amount": 20,
+                "status": "completed",
+                "products_sold": "PROD-000007 - Sample",
+            }
+        ],
+    )
+    def test_sales_history_shows_product_codes_and_searches_by_product(self, list_sales):
+        response = self.client.get("/sales/history?q=PROD-000007")
+        html = response.get_data(as_text=True)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Products sold", html)
+        self.assertIn("PROD-000007 - Sample", html)
+        self.assertIn("Transaction ID, product code, or name", html)
+        list_sales.assert_called_once_with(
+            search="PROD-000007",
+            start_date="",
+            end_date="",
+        )
+
+    @patch(
         "routes.sales_routes.get_sale",
         return_value={
             "sale_id": 7,
